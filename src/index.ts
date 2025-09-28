@@ -1,79 +1,178 @@
-import { CronJob } from 'cron';
-import * as cron from 'cron';
-import {
-  StockAnalysisConfig,
-  StockConfig,
-  StockTechnicalAnalysis,
-} from './app/stock-technical-analysis';
-import { getTodayDate } from './helper/datetime';
+import dotenv from 'dotenv';
+import { createApp } from './app';
+import { setupDependencies } from './infrastructure/config/dependencies';
+import { CronScheduler } from './infrastructure/scheduler/CronScheduler';
 
-// 使用範例
+// Load environment variables
+dotenv.config();
+
 async function main() {
-  // 可以輕鬆新增或移除要分析的股票
-  const stocks: StockConfig[] = [
-    { symbol: 'SPY', name: 'S&P 500 ETF', market: 'US' },
-    { symbol: 'QQQ', name: 'Nasdaq 100 ETF', market: 'US' },
-    { symbol: 'TLT', name: '20+ Year Treasury Bond ETF', market: 'US' },
-    { symbol: 'SHV', name: 'Short Treasury Bond ETF', market: 'US' },
-    { symbol: 'SOXX', name: 'Semiconductor ETF', market: 'US' },
-    { symbol: '006208.TW', name: '富邦台灣50', market: 'TW' },
-    // ... 可以加入更多股票
-  ];
-  const config: StockAnalysisConfig = {
-    startDate: '2020-01-01',
-    endDate: getTodayDate(),
-    interval: '1wk',
-    kdj: {
-      periodDays: 9,
-      kPeriod: 3,
-      dPeriod: 3,
-    },
-    alert: {
-      enabled: true,
-      conditions: {
-        k: 20,
-        d: 20,
-      },
-    },
-  };
-
   try {
-    const analyzer = new StockTechnicalAnalysis(stocks, config);
-    const results = await analyzer.analyzeBatch();
+    console.log('🚀 Starting Stock Alert System...');
 
-    // 輸出分析結果
-    console.log('分析結果：');
-    results.forEach((result) => {
-      console.log(`\n${result.name} (${result.symbol}) - ${result.market}`);
-      console.log(`日期: ${new Date(result.date).toLocaleDateString()}`);
-      console.log(`K值: ${result.kValue.toFixed(2)}`);
-      console.log(`D值: ${result.dValue.toFixed(2)}`);
-      console.log(`J值: ${result.jValue.toFixed(2)}`);
+    // Create Express app
+    const app = await createApp();
+    const port = process.env.PORT || 3000;
+
+    // Setup scheduler
+    const { scanUseCase } = await setupDependencies();
+    const scheduler = new CronScheduler(scanUseCase);
+    
+    // Start scheduler
+    scheduler.start();
+
+    // Start server
+    app.listen(port, () => {
+      console.log(`✅ Server running on port ${port}`);
+      console.log(`📚 API Documentation: http://localhost:${port}/docs`);
+      console.log(`🔍 Health Check: http://localhost:${port}/api/healthz`);
     });
-    console.log(new Date().getSeconds(),`---------------------------------`);
 
-  } catch (error: any) {
-    console.error('分析失敗：', error.message);
+    // Graceful shutdown
+    process.on('SIGTERM', () => {
+      console.log('Received SIGTERM, shutting down gracefully...');
+      scheduler.stop();
+      process.exit(0);
+    });
+
+    process.on('SIGINT', () => {
+      console.log('Received SIGINT, shutting down gracefully...');
+      scheduler.stop();
+      process.exit(0);
+    });
+
+  } catch (error) {
+    console.error('❌ Failed to start application:', error);
+    process.exit(1);
   }
 }
 
-// 每天台北時間22:35執行（美股開盤 9:30 ET + 約5分鐘延遲）
-const openJob = new CronJob(
-  '35 22 * * *', // 分鐘 小時 日 月 星期
-  main,          // 要執行的函式
-  null,          // 完成時回調（可選）
-  true,          // 啟動時自動開始
-  'Asia/Taipei'  // 設定時區
-);
+// Initialize default rules if needed
+async function initializeDefaultRules() {
+  try {
+    const { ruleRepository } = await setupDependencies();
+    const existingRules = await ruleRepository.getAllRules();
+    
+    if (existingRules.length === 0) {
+      console.log('📝 Initializing default rules...');
+      
+      const defaultRules = [
+        {
+          symbol: '006208',
+          normalized: '006208.TW',
+          market: 'TW' as const,
+          enabled: true,
+          kdThresholdK: 25,
+          kdUseCross: false,
+          drawdownPct: 15,
+          drawdownWindow: '52w' as const,
+          sentimentMode: 'OR' as const,
+          fngEnabled: true,
+          fngThreshold: 40,
+          vixEnabled: true,
+          vixThreshold: 30,
+          cooldownHours: 24,
+          notes: '富邦台50'
+        },
+        {
+          symbol: 'QQQ',
+          normalized: 'QQQ',
+          market: 'US' as const,
+          enabled: true,
+          kdThresholdK: 25,
+          kdUseCross: false,
+          drawdownPct: 15,
+          drawdownWindow: '52w' as const,
+          sentimentMode: 'OR' as const,
+          fngEnabled: true,
+          fngThreshold: 40,
+          vixEnabled: true,
+          vixThreshold: 30,
+          cooldownHours: 24,
+          notes: 'Nasdaq 100 ETF'
+        },
+        {
+          symbol: 'SOXX',
+          normalized: 'SOXX',
+          market: 'US' as const,
+          enabled: true,
+          kdThresholdK: 25,
+          kdUseCross: false,
+          drawdownPct: 15,
+          drawdownWindow: '52w' as const,
+          sentimentMode: 'OR' as const,
+          fngEnabled: true,
+          fngThreshold: 40,
+          vixEnabled: true,
+          vixThreshold: 30,
+          cooldownHours: 24,
+          notes: 'Semiconductor ETF'
+        },
+        {
+          symbol: 'VOO',
+          normalized: 'VOO',
+          market: 'US' as const,
+          enabled: true,
+          kdThresholdK: 25,
+          kdUseCross: false,
+          drawdownPct: 15,
+          drawdownWindow: '52w' as const,
+          sentimentMode: 'OR' as const,
+          fngEnabled: true,
+          fngThreshold: 40,
+          vixEnabled: true,
+          vixThreshold: 30,
+          cooldownHours: 24,
+          notes: 'S&P 500 ETF'
+        },
+        {
+          symbol: 'VT',
+          normalized: 'VT',
+          market: 'US' as const,
+          enabled: true,
+          kdThresholdK: 25,
+          kdUseCross: false,
+          drawdownPct: 15,
+          drawdownWindow: '52w' as const,
+          sentimentMode: 'OR' as const,
+          fngEnabled: true,
+          fngThreshold: 40,
+          vixEnabled: true,
+          vixThreshold: 30,
+          cooldownHours: 24,
+          notes: 'Total World Stock ETF'
+        },
+        {
+          symbol: '00675L',
+          normalized: '00675L.TW',
+          market: 'TW' as const,
+          enabled: true,
+          kdThresholdK: 25,
+          kdUseCross: false,
+          drawdownPct: 15,
+          drawdownWindow: '52w' as const,
+          sentimentMode: 'OR' as const,
+          fngEnabled: true,
+          fngThreshold: 40,
+          vixEnabled: true,
+          vixThreshold: 30,
+          cooldownHours: 24,
+          notes: '富邦NASDAQ正2'
+        }
+      ];
 
-// 每天台北時間05:05執行（美股收盤 16:00 ET + 約5分鐘延遲）
-const closeJob = new CronJob(
-  '5 5 * * *',
-  main,
-  null,
-  true,
-  'Asia/Taipei'
-);
+      for (const rule of defaultRules) {
+        await ruleRepository.createRule(rule);
+      }
+      
+      console.log(`✅ Created ${defaultRules.length} default rules`);
+    }
+  } catch (error) {
+    console.error('Failed to initialize default rules:', error);
+  }
+}
 
-job.start();
-console.log('KD 監測器已啟動，每週檢查 SPY KD 值...');
+// Run initialization and start app
+initializeDefaultRules().then(() => {
+  main();
+});

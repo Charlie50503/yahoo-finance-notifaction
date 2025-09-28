@@ -1,44 +1,36 @@
-import dotenv from 'dotenv';
+import * as dotenv from 'dotenv';
 
 dotenv.config();
 
 async function initializeGoogleSheets() {
   const {
     GOOGLE_SHEETS_SPREADSHEET_ID,
-    GOOGLE_SHEETS_API_KEY
+    GOOGLE_CLIENT_EMAIL,
+    GOOGLE_PRIVATE_KEY
   } = process.env;
 
-  if (!GOOGLE_SHEETS_SPREADSHEET_ID || !GOOGLE_SHEETS_API_KEY) {
+  if (!GOOGLE_SHEETS_SPREADSHEET_ID || !GOOGLE_CLIENT_EMAIL || !GOOGLE_PRIVATE_KEY) {
     console.error('❌ Missing Google Sheets configuration in .env file');
-    console.error('Required: GOOGLE_SHEETS_SPREADSHEET_ID, GOOGLE_SHEETS_API_KEY');
+    console.error('Required: GOOGLE_SHEETS_SPREADSHEET_ID, GOOGLE_CLIENT_EMAIL, GOOGLE_PRIVATE_KEY');
     process.exit(1);
   }
 
-  const baseUrl = `https://sheets.googleapis.com/v4/spreadsheets/${GOOGLE_SHEETS_SPREADSHEET_ID}`;
-
   try {
-    console.log('🔧 Initializing Google Sheets...');
+    console.log('🔧 Initializing Google Sheets using Service Account...');
 
-    // Initialize rules sheet
-    await initializeSheet('rules', [
-      'id', 'symbol', 'normalized', 'market', 'enabled', 'kdThresholdK',
-      'kdUseCross', 'drawdownPct', 'drawdownWindow', 'sentimentMode',
-      'fngEnabled', 'fngThreshold', 'vixEnabled', 'vixThreshold',
-      'cooldownHours', 'notes', 'updatedAt'
-    ]);
+    // Use the GoogleSheetsRepository to initialize
+    const { GoogleSheetsRepository } = await import('../src/infrastructure/repositories/GoogleSheetsRepository');
+    
+    const repository = new GoogleSheetsRepository(
+      GOOGLE_SHEETS_SPREADSHEET_ID,
+      GOOGLE_CLIENT_EMAIL,
+      GOOGLE_PRIVATE_KEY
+    );
 
-    // Initialize alerts_log sheet
-    await initializeSheet('alerts_log', [
-      'id', 'ts', 'symbol', 'triggerType', 'values', 'sentTo', 'status', 'error'
-    ]);
-
-    // Initialize symbols_map sheet
-    await initializeSheet('symbols_map', [
-      'input', 'normalized', 'exchange', 'currency'
-    ]);
+    await repository.initialize();
 
     // Add default symbol mappings
-    await addDefaultSymbolMappings();
+    await addDefaultSymbolMappings(repository);
 
     console.log('🎉 Google Sheets initialization completed successfully!');
     console.log(`📋 Spreadsheet URL: https://docs.google.com/spreadsheets/d/${GOOGLE_SHEETS_SPREADSHEET_ID}`);
@@ -48,71 +40,36 @@ async function initializeGoogleSheets() {
     process.exit(1);
   }
 
-  async function initializeSheet(sheetName: string, headers: string[]) {
-    try {
-      // Check if sheet has headers
-      const checkUrl = `${baseUrl}/values/${sheetName}!A1:Z1?key=${GOOGLE_SHEETS_API_KEY}`;
-      const checkResponse = await fetch(checkUrl);
-      
-      if (checkResponse.ok) {
-        const data = await checkResponse.json();
-        if (data.values && data.values.length > 0) {
-          console.log(`✅ Sheet "${sheetName}" already has headers`);
-          return;
-        }
-      }
-
-      // Add headers
-      console.log(`📝 Adding headers to sheet "${sheetName}"...`);
-      const updateUrl = `${baseUrl}/values/${sheetName}!A1?valueInputOption=RAW&key=${GOOGLE_SHEETS_API_KEY}`;
-      const updateResponse = await fetch(updateUrl, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ values: [headers] }),
-      });
-
-      if (!updateResponse.ok) {
-        throw new Error(`Failed to initialize sheet ${sheetName}: ${updateResponse.statusText}`);
-      }
-
-      console.log(`✅ Sheet "${sheetName}" initialized successfully`);
-    } catch (error) {
-      console.error(`❌ Error initializing sheet "${sheetName}":`, error);
-      throw error;
-    }
-  }
-
-  async function addDefaultSymbolMappings() {
+  async function addDefaultSymbolMappings(repository: any) {
     try {
       console.log('📊 Adding default symbol mappings...');
       
       const symbolMappings = [
-        ['006208', '006208.TW', 'TPE', 'TWD'],
-        ['QQQ', 'QQQ', 'NASDAQ', 'USD'],
-        ['SOXX', 'SOXX', 'NASDAQ', 'USD'],
-        ['VOO', 'VOO', 'NYSE', 'USD'],
-        ['VT', 'VT', 'NYSE', 'USD'],
-        ['00675L', '00675L.TW', 'TPE', 'TWD']
+        { input: '006208', normalized: '006208.TW', exchange: 'TPE', currency: 'TWD' },
+        { input: 'QQQ', normalized: 'QQQ', exchange: 'NASDAQ', currency: 'USD' },
+        { input: 'SOXX', normalized: 'SOXX', exchange: 'NASDAQ', currency: 'USD' },
+        { input: 'VOO', normalized: 'VOO', exchange: 'NYSE', currency: 'USD' },
+        { input: 'VT', normalized: 'VT', exchange: 'NYSE', currency: 'USD' },
+        { input: '00675L', normalized: '00675L.TW', exchange: 'TPE', currency: 'TWD' }
       ];
 
-      const appendUrl = `${baseUrl}/values/symbols_map!A:D:append?valueInputOption=RAW&key=${GOOGLE_SHEETS_API_KEY}`;
-      const appendResponse = await fetch(appendUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ values: symbolMappings }),
-      });
-
-      if (!appendResponse.ok) {
-        throw new Error(`Failed to add symbol mappings: ${appendResponse.statusText}`);
+      for (const mapping of symbolMappings) {
+        try {
+          const existing = await repository.getSymbolMap(mapping.input);
+          if (!existing) {
+            await repository.createSymbolMap(mapping);
+            console.log(`✅ Added symbol mapping: ${mapping.input} -> ${mapping.normalized}`);
+          } else {
+            console.log(`⚠️ Symbol mapping already exists: ${mapping.input}`);
+          }
+        } catch (error) {
+          console.warn(`⚠️ Could not add symbol mapping for ${mapping.input}:`, error);
+        }
       }
 
-      console.log('✅ Default symbol mappings added successfully');
+      console.log('✅ Default symbol mappings processing completed');
     } catch (error) {
-      console.warn('⚠️ Could not add default symbol mappings (they might already exist):', error);
+      console.warn('⚠️ Error processing default symbol mappings:', error);
     }
   }
 }

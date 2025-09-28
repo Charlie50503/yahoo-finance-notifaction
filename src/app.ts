@@ -1,6 +1,6 @@
-import express from 'express';
-import cors from 'cors';
-import swaggerUi from 'swagger-ui-express';
+import * as express from 'express';
+import * as cors from 'cors';
+import * as swaggerUi from 'swagger-ui-express';
 import { createRoutes } from './interface/routes';
 import { setupDependencies } from './infrastructure/config/dependencies';
 import { swaggerSpec } from './infrastructure/config/swagger';

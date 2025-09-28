@@ -13,7 +13,8 @@ export async function setupDependencies() {
   // Environment variables
   const {
     GOOGLE_SHEETS_SPREADSHEET_ID,
-    GOOGLE_SHEETS_API_KEY,
+    GOOGLE_CLIENT_EMAIL,
+    GOOGLE_PRIVATE_KEY,
     MAIL_HOST,
     MAIL_PORT,
     MAIL_SECURE,
@@ -23,14 +24,15 @@ export async function setupDependencies() {
     MAIL_TO
   } = process.env;
 
-  if (!GOOGLE_SHEETS_SPREADSHEET_ID || !GOOGLE_SHEETS_API_KEY) {
-    throw new Error('Missing Google Sheets configuration');
+  if (!GOOGLE_SHEETS_SPREADSHEET_ID || !GOOGLE_CLIENT_EMAIL || !GOOGLE_PRIVATE_KEY) {
+    throw new Error('Missing Google Sheets configuration. Required: GOOGLE_SHEETS_SPREADSHEET_ID, GOOGLE_CLIENT_EMAIL, GOOGLE_PRIVATE_KEY');
   }
 
   // Initialize repositories
   const ruleRepository = new GoogleSheetsRepository(
     GOOGLE_SHEETS_SPREADSHEET_ID,
-    GOOGLE_SHEETS_API_KEY
+    GOOGLE_CLIENT_EMAIL,
+    GOOGLE_PRIVATE_KEY
   );
   await ruleRepository.initialize();
 

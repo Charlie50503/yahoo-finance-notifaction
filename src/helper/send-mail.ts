@@ -1,6 +1,6 @@
 // mailer.ts
-import nodemailer from 'nodemailer';
-import dotenv from 'dotenv';
+import * as nodemailer from 'nodemailer';
+import * as dotenv from 'dotenv';
 // 發送 Email 提醒
 dotenv.config();
 export async function sendEmailAlert(subject: string, content: string) {

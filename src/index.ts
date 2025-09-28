@@ -1,4 +1,4 @@
-import dotenv from 'dotenv';
+import * as dotenv from 'dotenv';
 import { createApp } from './app';
 import { setupDependencies } from './infrastructure/config/dependencies';
 import { CronScheduler } from './infrastructure/scheduler/CronScheduler';

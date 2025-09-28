@@ -1,4 +1,4 @@
-import nodemailer from 'nodemailer';
+import * as nodemailer from 'nodemailer';
 import { INotificationService, NotificationData } from '../../domain/services/INotificationService';
 
 export class EmailNotificationService implements INotificationService {
@@ -15,7 +15,7 @@ export class EmailNotificationService implements INotificationService {
       to: string;
     }
   ) {
-    this.transporter = nodemailer.createTransporter({
+    this.transporter = nodemailer.createTransport({
       host: config.host,
       port: config.port,
       secure: config.secure,

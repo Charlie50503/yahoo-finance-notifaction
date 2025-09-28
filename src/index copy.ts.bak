@@ -1,0 +1,118 @@
+import yahooFinance from 'yahoo-finance2';
+import { Stochastic, StochasticRSI } from 'technicalindicators';
+import {
+  HistoricalHistoryResult,
+  HistoricalOptions,
+} from 'yahoo-finance2/dist/esm/src/modules/historical';
+import { StochasticInput } from 'technicalindicators/declarations/momentum/Stochastic';
+import { StochasticRsiInput } from 'technicalindicators/declarations/momentum/StochasticRSI';
+
+(async () => {
+  try {
+    const query: string = 'SPY';
+    const queryOptions: HistoricalOptions = {
+      period1: '2020-01-01',
+      period2: '2025-02-13',
+      interval: '1wk',
+    };
+    const data: HistoricalHistoryResult = await yahooFinance.historical(
+      query,
+      queryOptions
+    );
+    // console.log(data);
+    if (!data || data.length < 20) {
+      console.log('無法獲取數據');
+      return;
+    }
+    // 反轉 data 陣列，讓資料由最舊到最新排序
+    // const sortedData = data.slice().reverse();
+    // 提取收盤價、最高價、最低價
+    const closePrices = data.map((d) => d.close);
+    const highPrices = data.map((d) => d.high);
+    const lowPrices = data.map((d) => d.low);
+
+    // 計算 KD 指標
+    const StochasticOptions: StochasticInput = {
+      high: highPrices,
+      low: lowPrices,
+      close: closePrices,
+      period: 9, // RSV 週期
+      signalPeriod: 3, // K值平滑週期
+      // smoothK: 2,       // K值平滑因子 (2/3)
+      // smoothD: 2        // D值平滑因子 (2/3)
+    };
+    const K = Stochastic.calculate(StochasticOptions);
+    const latestK = K[K.length - 1].k;
+    const latestD = K[K.length - 1].d;
+
+    console.log(`SPY 週 K=${latestK.toFixed(2)}, D=${latestD.toFixed(2)}`);
+
+    pattern2({
+      values: closePrices,
+      rsiPeriod: 9,
+      stochasticPeriod: 9,
+      kPeriod: 3,
+      dPeriod: 3,
+    });
+
+    const calculateKDJK = calculateKDJ({
+      high: highPrices,
+      low: lowPrices,
+      close: closePrices,
+      n: 9,
+      m1: 3,
+      m2: 3,
+    });
+    const calculateKDJLatestK = calculateKDJK.k[calculateKDJK.k.length - 1];
+    const calculateKDJLatestD = calculateKDJK.d[calculateKDJK.d.length - 1];
+    console.log(`SPY 週 K=${calculateKDJLatestK.toFixed(2)}, D=${calculateKDJLatestD.toFixed(2)}`);
+
+    // 如果 K 和 D 都低於 20，發送提醒
+    if (latestK < 20 && latestD < 20) {
+      sendEmailAlert(latestK, latestD);
+    }
+  } catch (err) {
+    console.error('發生錯誤：', err);
+  }
+})();
+
+function pattern2(input: StochasticRsiInput) {
+  const stochRSI = new StochasticRSI(input);
+  const results = stochRSI.getResult();
+  const latestK = results[results.length - 1].k;
+  const latestD = results[results.length - 1].d;
+  console.log(`SPY 週 K=${latestK.toFixed(2)}, D=${latestD.toFixed(2)}`);
+}
+
+// 發送 Email 提醒
+function sendEmailAlert(k: number, d: number) {
+  const mailOptions = {
+    from: 'your_email@gmail.com',
+    to: 'your_email@gmail.com',
+    subject: 'SPY 週 KD 指標低於 20！',
+    text: `SPY 週 KD 指標觸發警報：\nK=${k.toFixed(2)}, D=${d.toFixed(
+      2
+    )}\n請檢查是否要買進！`,
+  };
+
+  // transporter.sendMail(mailOptions, (error, info) => {
+  //   if (error) {
+  //     console.error('發送 Email 失敗：', error);
+  //   } else {
+  //     console.log('提醒 Email 已發送：' + info.response);
+  //   }
+  // });
+}
+
+// // 設定每週執行（週日凌晨 00:00）
+// const job = new cron.CronJob(
+//   '0 0 * * 0',
+//   checkSpyKD,
+//   null,
+//   true,
+//   'Asia/Taipei'
+// );
+
+// // 啟動
+// console.log('KD 監測器已啟動，每週檢查 SPY KD 值...');
+// job.start();

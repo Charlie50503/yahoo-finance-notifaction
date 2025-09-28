@@ -6,11 +6,14 @@ WORKDIR /app
 # Copy package files
 COPY package*.json ./
 
-# Install dependencies
-RUN npm ci --only=production
+# Install ALL dependencies (including devDependencies for building)
+RUN npm ci
 
-# Copy source code
-COPY . .
+# Copy source code (考慮使用 .dockerignore 優化)
+COPY src/ ./src/
+COPY tsconfig.json ./
+COPY scripts/ ./scripts/
+# 不複製不必要的檔案，如 .env, .git 等
 
 # Build the application
 RUN npm run build
@@ -26,7 +29,7 @@ COPY package*.json ./
 # Install only production dependencies
 RUN npm ci --only=production && npm cache clean --force
 
-# Copy built application
+# Copy built application from builder stage
 COPY --from=builder /app/dist ./dist
 
 # Create non-root user

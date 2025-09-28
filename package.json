@@ -24,7 +24,12 @@
     "test:improved-sentiment": "ts-node scripts/test-improved-sentiment.ts",
     "test:cnn-fear-greed": "ts-node scripts/test-cnn-fear-greed.ts",
     "test:real-cnn-fng": "ts-node scripts/test-real-cnn-fng.ts",
-    "test:final-data": "ts-node scripts/test-final-data-summary.ts"
+    "test:final-data": "ts-node scripts/test-final-data-summary.ts",
+    "test:scheduler": "ts-node scripts/test-scheduler.ts",
+    "test:scheduler-integration": "ts-node scripts/test-scheduler-integration.ts",
+    "check:scheduler": "ts-node scripts/check-running-scheduler.ts",
+    "check:scheduler-advanced": "ts-node scripts/advanced-scheduler-check.ts",
+    "validate:scheduler": "ts-node scripts/final-scheduler-validation.ts"
   },
   "keywords": [
     "stock",

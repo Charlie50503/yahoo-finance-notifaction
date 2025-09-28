@@ -15,7 +15,10 @@
     "test:sheets": "ts-node scripts/test-sheets-api.ts",
     "test:service-account": "ts-node scripts/test-service-account.ts",
     "test:connection": "ts-node scripts/test-simple-connection.ts",
-    "test:api": "ts-node scripts/test-api-simple.ts"
+    "test:api": "ts-node scripts/test-api-simple.ts",
+    "test:email": "ts-node scripts/test-email.ts",
+    "test:notification": "ts-node scripts/test-notification-integration.ts",
+    "test:legacy-email": "ts-node scripts/test-legacy-email.ts"
   },
   "keywords": [
     "stock",

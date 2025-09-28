@@ -21,20 +21,19 @@ export class ImprovedSentimentProvider implements ISentimentProvider {
     }
 
     try {
-      // Method 1: Try Alternative.me Crypto Fear & Greed as a proxy
-      const cryptoFng = await this.getCryptoFearGreedIndex();
-      if (cryptoFng !== null) {
-        console.log('Using Crypto Fear & Greed Index as proxy:', cryptoFng);
-        this.fngCache = { value: cryptoFng, timestamp: new Date() };
-        return cryptoFng;
-      }
-
-      // Method 2: Try CNN HTML scraping
-      const cnnFng = await this.scrapeCNNFearGreed();
+      // Method 1: Try CNN Official API (Primary)
+      const cnnFng = await this.getCNNFearGreedAPI();
       if (cnnFng !== null) {
-        console.log('Scraped CNN Fear & Greed Index:', cnnFng);
         this.fngCache = { value: cnnFng, timestamp: new Date() };
         return cnnFng;
+      }
+
+      // Method 2: Try CNN HTML scraping (Backup)
+      const scrapedFng = await this.scrapeCNNFearGreed();
+      if (scrapedFng !== null) {
+        console.log('Scraped CNN Fear & Greed Index:', scrapedFng);
+        this.fngCache = { value: scrapedFng, timestamp: new Date() };
+        return scrapedFng;
       }
 
       // Method 3: Calculate proxy based on VIX
@@ -43,6 +42,13 @@ export class ImprovedSentimentProvider implements ISentimentProvider {
         console.log('Calculated VIX-based Fear & Greed Index:', vixBasedFng);
         this.fngCache = { value: vixBasedFng, timestamp: new Date() };
         return vixBasedFng;
+      }
+
+      // Method 4: Try Alternative.me Crypto Fear & Greed as last resort
+      const cryptoFng = await this.getCryptoFearGreedIndex();
+      if (cryptoFng !== null) {
+        this.fngCache = { value: cryptoFng, timestamp: new Date() };
+        return cryptoFng;
       }
 
       // Fallback: Use cached value if available
@@ -70,8 +76,36 @@ export class ImprovedSentimentProvider implements ISentimentProvider {
     }
   }
 
+  private async getCNNFearGreedAPI(): Promise<number | null> {
+    try {
+      // Use the official CNN Fear & Greed API
+      const response = await axios.get('https://production.dataviz.cnn.io/index/fearandgreed/current', {
+        timeout: 5000,
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
+          'Accept': 'application/json, text/plain, */*',
+          'Accept-Language': 'en-US,en;q=0.9',
+          'Referer': 'https://edition.cnn.com/markets/fear-and-greed',
+          'Origin': 'https://edition.cnn.com'
+        }
+      });
+
+      if (response.data && typeof response.data.score === 'number') {
+        const score = Math.round(response.data.score);
+        if (score >= 0 && score <= 100) {
+          console.log(`CNN Fear & Greed Index: ${score} (${response.data.rating})`);
+          return score;
+        }
+      }
+    } catch (error) {
+      console.warn('Failed to get CNN Fear & Greed Index from API:', error);
+    }
+    return null;
+  }
+
   private async getCryptoFearGreedIndex(): Promise<number | null> {
     try {
+      // Fallback: Use crypto Fear & Greed as proxy
       const response = await axios.get('https://api.alternative.me/fng/', {
         timeout: 5000,
         headers: {
@@ -82,6 +116,7 @@ export class ImprovedSentimentProvider implements ISentimentProvider {
       if (response.data && response.data.data && response.data.data[0]) {
         const value = parseInt(response.data.data[0].value);
         if (!isNaN(value) && value >= 0 && value <= 100) {
+          console.log(`Using Crypto Fear & Greed as proxy: ${value}`);
           return value;
         }
       }

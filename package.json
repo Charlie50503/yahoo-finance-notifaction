@@ -15,7 +15,7 @@
     "test:sheets": "ts-node scripts/test-sheets-api.ts",
     "test:service-account": "ts-node scripts/test-service-account.ts",
     "test:connection": "ts-node scripts/test-simple-connection.ts",
-    "test:api": "ts-node scripts/test-api.ts"
+    "test:api": "ts-node scripts/test-api-simple.ts"
   },
   "keywords": [
     "stock",

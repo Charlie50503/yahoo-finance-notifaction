@@ -12,7 +12,8 @@ async function main() {
 
     // Create Express app
     const app = await createApp();
-    const port = process.env.PORT || 3000;
+    const port = Number(process.env.PORT) || 3000; // 修正：轉換為數字型別
+    const host = '0.0.0.0'; // 新增：明確指定監聽地址
 
     // Setup scheduler
     const { scanUseCase } = await setupDependencies();
@@ -22,7 +23,7 @@ async function main() {
     scheduler.start();
 
     // Start server
-    app.listen(port, () => {
+    app.listen(port, host, () => {
       console.log(`✅ Server running on port ${port}`);
       console.log(`📚 API Documentation: http://localhost:${port}/docs`);
       console.log(`🔍 Health Check: http://localhost:${port}/api/healthz`);

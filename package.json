@@ -18,7 +18,10 @@
     "test:api": "ts-node scripts/test-api-simple.ts",
     "test:email": "ts-node scripts/test-email.ts",
     "test:notification": "ts-node scripts/test-notification-integration.ts",
-    "test:legacy-email": "ts-node scripts/test-legacy-email.ts"
+    "test:legacy-email": "ts-node scripts/test-legacy-email.ts",
+    "test:data-providers": "ts-node scripts/test-data-providers.ts",
+    "test:fear-greed": "ts-node scripts/test-fear-greed-scraping.ts",
+    "test:improved-sentiment": "ts-node scripts/test-improved-sentiment.ts"
   },
   "keywords": [
     "stock",
@@ -32,6 +35,8 @@
   "type": "commonjs",
   "dependencies": {
     "@types/node-fetch": "^2.6.13",
+    "axios": "^1.12.2",
+    "cheerio": "^1.1.2",
     "cors": "^2.8.5",
     "cron": "^3.5.0",
     "dotenv": "^16.4.7",
